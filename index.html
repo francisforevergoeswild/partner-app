@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#17181c">
+  <meta name="apple-mobile-web-app-title" content="Partner App">
+  <title>Partner App</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Partner App</h1>
+    <p id="where" class="where" role="status"></p>
+    <noscript><p class="message bad">This page needs JavaScript.</p></noscript>
+
+    <section id="problem" class="card" hidden>
+      <h2 id="problem-title"></h2>
+      <p id="problem-text"></p>
+    </section>
+
+    <section id="step-1" class="card" hidden>
+      <h2><span class="number">1</span> Add this page to the Home Screen</h2>
+      <ol id="install-iphone" hidden>
+        <li>Open this page in Safari.</li>
+        <li>Tap the Share button (a square with an arrow). If you do not see it, tap the page menu button at the address bar, then tap <b>Share</b>.</li>
+        <li>Scroll down and tap <b>Add to Home Screen</b>.</li>
+        <li>Turn on <b>Open as Web App</b>, if your iPhone shows it.</li>
+        <li>Tap <b>Add</b>.</li>
+        <li>Close Safari and open <b>Partner App</b> from your Home Screen.</li>
+      </ol>
+      <div id="install-other" hidden>
+        <ol>
+          <li>Open the menu of your browser.</li>
+          <li>Tap <b>Add to Home screen</b> or <b>Install</b>.</li>
+          <li>Open <b>Partner App</b> from its new icon.</li>
+        </ol>
+        <button id="go-on-here" class="quiet" type="button">This is not an iPhone. Go on in this tab</button>
+      </div>
+    </section>
+
+    <section id="step-2" class="card" hidden>
+      <h2><span class="number">2</span> Name this phone</h2>
+      <form id="name-form">
+        <label for="label">Name of this phone</label>
+        <input id="label" name="label" maxlength="30" autocomplete="off" placeholder="Phone A" required>
+        <label for="room">Room code</label>
+        <input id="room" name="room" minlength="6" maxlength="40" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+        <p class="hint">At least 6 characters. Make up something nobody would guess, and type the same code on the other phone.</p>
+        <button type="submit">Next</button>
+      </form>
+      <div id="name-done" hidden>
+        <p><b id="label-shown"></b> in room <b id="room-shown"></b></p>
+        <button id="change-name" class="quiet" type="button">Change</button>
+      </div>
+      <p id="message-2" class="message" role="status"></p>
+    </section>
+
+    <section id="step-3" class="card" hidden>
+      <h2><span class="number">3</span> Turn on notifications</h2>
+      <p id="notify-hint">Your phone will ask if Partner App may send notifications. Tap Allow.</p>
+      <button id="turn-on" type="button">Turn on notifications</button>
+      <p id="message-3" class="message" role="status"></p>
+    </section>
+
+    <section id="step-4" class="card" hidden>
+      <h2><span class="number">4</span> Send a test notice</h2>
+      <p id="others"></p>
+      <button id="send" type="button">Send a test notice</button>
+      <p id="message-4" class="message" role="status"></p>
+    </section>
+
+    <section id="step-5" class="card" hidden>
+      <h2><span class="number">5</span> For Shortcuts</h2>
+      <div class="copy-row">
+        <div><span class="name">Post office address</span><code id="address-shown"></code></div>
+        <button id="copy-address" class="quiet" type="button">Copy address</button>
+      </div>
+      <div class="copy-row">
+        <div><span class="name">Secret token of this phone</span><code id="token-shown"></code></div>
+        <button id="copy-token" class="quiet" type="button">Copy token</button>
+      </div>
+      <p class="hint">Whoever has the token can send notices as this phone. Paste it only into Shortcuts on this phone.</p>
+      <p id="message-5" class="message" role="status"></p>
+      <ol>
+        <li>In Shortcuts, make a new shortcut with the action <b>Get Contents of URL</b>.</li>
+        <li>Paste the address as the URL.</li>
+        <li>Open the options of the action. Set Method to <b>POST</b> and Request Body to <b>JSON</b>.</li>
+        <li>Add a Text field <b>token</b> and paste the token.</li>
+        <li>Add a Text field <b>kind</b> and type one of: arrive, leave, charging, unplugged.</li>
+        <li>For arrive and leave, add a Text field <b>place</b>, for example Work.</li>
+        <li>Run it once by hand. If the iPhone asks to connect, tap <b>Always Allow</b>.</li>
+        <li>Then make an automation that runs this shortcut, with <b>Ask Before Running</b> turned off.</li>
+      </ol>
+      <button id="start-over" class="quiet" type="button">Start this phone over with a new token</button>
+    </section>
+
+    <section id="step-6" class="card" hidden>
+      <h2><span class="number">6</span> Last notices in this room</h2>
+      <ul id="events"></ul>
+      <button id="refresh" class="quiet" type="button">Refresh</button>
+      <p id="message-6" class="message" role="status"></p>
+    </section>
+  </main>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
