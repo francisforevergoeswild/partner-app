@@ -1,0 +1,10 @@
+# Second guard. Private keys belong outside this folder in the first place.
+secrets/
+.env
+.env.*
+*.env
+*.pem
+*private-key*
+node_modules/
+.DS_Store
+Thumbs.db

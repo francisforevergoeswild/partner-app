@@ -5,7 +5,9 @@
 // Without --private-key it makes throwaway push keys that live until you stop it.
 // With --private-key it uses that key together with the public key in config.js.
 // The page is served under /partner-app/, like a GitHub Pages project address.
+// Two tabs can be two people: open the page once as it is, and once with ?as=b at the end.
 
+import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
@@ -13,6 +15,7 @@ import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { createPostOffice, pushKeysProblem, sendWebPush } from "../supabase/functions/notice/index.ts";
+import { memoryPictures } from "./memory-pictures.mjs";
 import { memoryStorage } from "./memory-storage.mjs";
 
 const { values } = parseArgs({ options: { port: { type: "string", default: "8787" }, "private-key": { type: "string" } } });
@@ -23,6 +26,8 @@ const officePath = "/functions/v1/notice";
 // The page runs on "localhost" and the post office on "127.0.0.1". To a browser these are two
 // different places, so the CORS rules are tried for real.
 const officeAddress = `http://127.0.0.1:${port}${officePath}`;
+const picturesPath = "/pictures/";
+const pictures = memoryPictures({ address: `http://127.0.0.1:${port}/pictures` });
 
 async function pushKeys() {
   const subject = "https://example.com";
@@ -47,15 +52,19 @@ if (problem) {
 
 const office = createPostOffice({
   storage: memoryStorage(),
+  pictures,
   publicKey: vapid.publicKey,
-  health: async () => ({ push_keys: "ok", push_contact: "ok", database: "ok" }),
-  push: (subscription, payload) => sendWebPush({ subscription, payload, vapid }),
+  callerSalt: randomBytes(16).toString("hex"),
+  health: async () => ({ push_keys: "ok", push_contact: "ok", database: "ok", pictures: "ok" }),
+  push: async (subscription, payload, ttlSeconds) => {
+    const result = await sendWebPush({ subscription, payload, vapid, ttlSeconds });
+    console.log(new Date().toLocaleTimeString(), "push", result.outcome, result.status, result.reason);
+    return result;
+  },
 });
 
-const FILES = new Set([
-  "index.html", "app.js", "sw.js", "style.css", "manifest.webmanifest",
-  "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",
-]);
+// Only the files of the app itself, not the tools or the tests.
+const FILES = /^(index\.html|style\.css|sw\.js|manifest\.webmanifest|icons\/[a-z0-9-]+\.png|js\/(screens\/)?[a-z-]+\.js)$/;
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
   ".webmanifest": "application/manifest+json", ".png": "image/png",
@@ -66,10 +75,16 @@ async function answerFor(request, body) {
   if (url.pathname === officePath) {
     const headers = new Headers();
     for (const [name, value] of Object.entries(request.headers)) headers.set(name, String(value));
+    headers.set("x-forwarded-for", request.socket.remoteAddress ?? "");
     const hasBody = request.method !== "GET" && request.method !== "HEAD" && request.method !== "OPTIONS";
     const reply = await office(new Request(url, { method: request.method, headers, body: hasBody ? body : undefined }));
     console.log(new Date().toLocaleTimeString(), request.method, officePath, reply.status);
     return reply;
+  }
+  if (url.pathname.startsWith(picturesPath)) {
+    const picture = pictures.open(url.pathname);
+    if (!picture) return new Response("This link does not work any more.", { status: 400 });
+    return new Response(picture, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "max-age=3600" } });
   }
   if (url.pathname === "/") return new Response(null, { status: 302, headers: { Location: base } });
   const name = url.pathname === base ? "index.html" : url.pathname.slice(base.length);
@@ -77,8 +92,9 @@ async function answerFor(request, body) {
     const text = `window.PARTNER_APP_CONFIG = ${JSON.stringify({ postOffice: officeAddress, pushPublicKey: vapid.publicKey })};\n`;
     return new Response(text, { headers: { "Content-Type": TYPES[".js"], "Cache-Control": "no-store" } });
   }
-  if (!url.pathname.startsWith(base) || !FILES.has(name)) return new Response("Not here.", { status: 404 });
-  return new Response(await readFile(join(root, name)), { headers: { "Content-Type": TYPES[extname(name)], "Cache-Control": "no-store" } });
+  const file = url.pathname.startsWith(base) && FILES.test(name) && await readFile(join(root, name)).catch(() => null);
+  if (!file) return new Response("Not here.", { status: 404 });
+  return new Response(file, { headers: { "Content-Type": TYPES[extname(name)], "Cache-Control": "no-store" } });
 }
 
 createServer(async (request, response) => {
@@ -93,8 +109,9 @@ createServer(async (request, response) => {
     response.writeHead(500).end();
   }
 }).listen(port, "127.0.0.1", () => {
-  console.log(`The page:        http://localhost:${port}${base}`);
-  console.log(`The post office: ${officeAddress}`);
+  console.log(`The first person:  http://localhost:${port}${base}`);
+  console.log(`The second person: http://localhost:${port}${base}?as=b`);
+  console.log(`The post office:   ${officeAddress}`);
   console.log(values["private-key"] ? "Push keys: the pair of config.js" : "Push keys: throwaway, gone when this stops");
   console.log("Stop with Ctrl+C.");
 });

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cat preview</title>
+<!--
+  Shows what js/cat.js can draw. A tool for people who work on the app, not a screen of it.
+  Browsers do not load JavaScript modules from a file address, so open it through any small web
+  server that serves this folder, for example "python -m http.server 8000" from inside app/, then
+  http://localhost:8000/tools/cat-preview.html
+
+  ?show=poses, looks, small, patterns, shapes, wear or parts shows one part only.
+-->
+<style>
+  body { margin: 0; font: 13px/1.3 ui-rounded, system-ui, sans-serif; }
+  .paper { padding: 14px 18px; color: var(--ink); background: var(--paper); }
+  .light { --paper: #fbf6ea; --ink: #26222c; }
+  .dark { --paper: #1f2333; --ink: #f4ecd8; }
+  h2 { font-size: 17px; margin: 4px 0 8px; }
+  .row { display: grid; grid-template-columns: repeat(var(--across), max-content); gap: 10px 14px; }
+  figure { margin: 0; text-align: center; }
+  svg { display: block; margin: 0 auto; }
+  figcaption { opacity: .75; }
+</style>
+</head>
+<body>
+<noscript>This page needs JavaScript.</noscript>
+<script type="module">
+import { catSvg, CHOICES, DEFAULT_LOOK } from "../js/cat.js";
+
+const POSES = ["sit", "sleep", "box", "walk", "phone"];
+const LOOKS = [
+  {},
+  { fur: "black", pattern: "tuxedo", patternColor: "white", eyes: "round", eyeColor: "amber", accessory: "bow" },
+  { fur: "white", pattern: "patches", patternColor: "black", eyes: "sparkle", accessory: "flower" },
+  { fur: "grey", pattern: "tabby", patternColor: "black", ears: "folded", tail: "fluffy", accessory: "scarf" },
+  { fur: "cream", pattern: "points", patternColor: "chocolate", eyes: "round", eyeColor: "blue" },
+  { fur: "lilac", pattern: "socks", patternColor: "white", ears: "round", tail: "short", accessory: "hat" },
+  { fur: "white", pattern: "spots", patternColor: "ginger", tail: "fluffy", accessory: "collar" },
+  { fur: "chocolate", pattern: "plain", eyes: "sleepy", cheeks: false, ears: "round" },
+  { fur: "rust", pattern: "tuxedo", patternColor: "cream", tail: "fluffy", eyeColor: "green", eyes: "sparkle" },
+  { fur: "pink", pattern: "patches", patternColor: "white", ears: "folded", accessory: "bow", tail: "short" },
+  { fur: "black", pattern: "plain", eyes: "round", eyeColor: "green", tail: "fluffy", accessory: "collar" },
+  { fur: "sky", pattern: "spots", patternColor: "white", ears: "round", eyes: "sleepy", accessory: "scarf" },
+  { fur: "white", pattern: "plain", eyes: "dots", eyeColor: "blue", cheeks: true, accessory: "hat" },
+  { fur: "brown", pattern: "tabby", patternColor: "chocolate", eyes: "round", eyeColor: "green", ears: "folded" },
+  { fur: "mint", pattern: "socks", patternColor: "cream", eyes: "sparkle", tail: "short", accessory: "flower" },
+];
+
+const words = (key, value) => CHOICES[key].options.find((option) => option.value === value)?.name ?? value;
+const cat = (look, options, caption) => ({ look: { ...DEFAULT_LOOK, ...look }, options, caption });
+const each = (key, base = {}) => CHOICES[key].options.map((option) => cat({ ...base, [key]: option.value }, { size: 150 }, option.name));
+
+const SECTIONS = {
+  poses: { name: "The default cat in five poses", across: 5, cats: POSES.map((pose) => cat({}, { pose, size: 240 }, pose)) },
+  looks: {
+    name: "Different looks", across: 5,
+    cats: LOOKS.map((look) => cat(look, { size: 220 }, ["fur", "pattern", "accessory"]
+      .filter((key) => (look[key] ?? "none") !== "none" || key !== "accessory")
+      .map((key) => words(key, look[key] ?? DEFAULT_LOOK[key]).toLowerCase()).join(", "))),
+  },
+  small: { name: "At 48 pixels", across: 15, cats: POSES.flatMap((pose) => LOOKS.map((look) => cat(look, { pose, size: 48 }))) },
+  patterns: {
+    name: "Every pattern in every pose", across: 5,
+    cats: CHOICES.pattern.options.flatMap(({ value, name }) => POSES.map((pose) => cat(
+      { fur: "cream", pattern: value, patternColor: "chocolate" }, { pose, size: 240 }, `${name}, ${pose}`))),
+  },
+  shapes: {
+    name: "Every ear, tail and eye in every pose", across: 5,
+    cats: ["ears", "tail", "eyes"].flatMap((key, i) => CHOICES[key].options.flatMap(({ value, name }) => POSES.map((pose) => cat(
+      { fur: ["grey", "rust", "black"][i], pattern: "plain", eyeColor: key === "eyes" ? "green" : "ink", [key]: value }, { pose, size: 240 }, `${name}, ${pose}`)))),
+  },
+  wear: {
+    name: "Everything to wear in every pose", across: 5,
+    cats: CHOICES.accessory.options.slice(1).flatMap(({ value, name }, i) => POSES.map((pose) => cat(
+      { fur: ["grey", "white", "ginger", "black", "lilac"][i], pattern: "plain", accessory: value, ears: ["pointy", "round", "folded"][i % 3] },
+      { pose, size: 240 }, `${name}, ${pose}`))),
+  },
+  parts: {
+    name: "Colors, eyes, ears, tails, cheeks", across: 6,
+    cats: [
+      ...each("fur", { pattern: "plain" }),
+      ...CHOICES.eyes.options.flatMap(({ value }) => each("eyeColor", { eyes: value, fur: "cream", pattern: "plain" })),
+      ...CHOICES.eyes.options.flatMap(({ value }) => each("eyeColor", { eyes: value, fur: "black", pattern: "plain" })),
+      ...each("ears"), ...each("tail"),
+      ...each("cheeks", { fur: "white", pattern: "plain" }),
+    ],
+  },
+};
+
+const only = new URLSearchParams(location.search).get("show");
+for (const [key, { name, across, cats }] of Object.entries(SECTIONS)) {
+  if (only && only !== key) continue;
+  for (const theme of ["light", "dark"]) {
+    const paper = document.createElement("section");
+    paper.className = `paper ${theme}`;
+    const title = document.createElement("h2");
+    title.textContent = `${name}, ${theme} paper`;
+    const row = document.createElement("div");
+    row.className = "row";
+    row.style.setProperty("--across", across);
+    for (const { look, options, caption } of cats) {
+      const figure = document.createElement("figure");
+      figure.innerHTML = catSvg(look, { ...options, paper: "var(--paper)" });
+      if (caption) figure.append(Object.assign(document.createElement("figcaption"), { textContent: caption }));
+      row.append(figure);
+    }
+    paper.append(title, row);
+    document.body.append(paper);
+  }
+}
+</script>
+</body>
+</html>
